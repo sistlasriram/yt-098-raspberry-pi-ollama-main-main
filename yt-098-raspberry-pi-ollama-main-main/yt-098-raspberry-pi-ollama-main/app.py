@@ -19,7 +19,7 @@ OLLAMA_HOST = get_setting(
     "OLLAMA_HOST", "" if IS_RENDER else "http://localhost:11434"
 ).strip().rstrip("/")
 OLLAMA_API_KEY = get_setting("OLLAMA_API_KEY")
-DEFAULT_MODEL = "gemma2:2b"
+DEFAULT_MODEL = "gemma4:31b" if IS_RENDER else "gemma2:2b"
 
 
 def create_ollama_client() -> Client:
