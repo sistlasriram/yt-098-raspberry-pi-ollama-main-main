@@ -11,6 +11,6 @@ services:
       - key: PYTHON_VERSION
         value: 3.12.10
       - key: OLLAMA_HOST
-        sync: false
+        value: https://ollama.com
       - key: OLLAMA_API_KEY
         sync: false

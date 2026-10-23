@@ -29,14 +29,14 @@ Use a secure HTTPS endpoint with authentication and suitable access controls. Do
 
 ## Deploy to Render
 
-Render also hosts the Streamlit web app, but it does not run Ollama or download the model. Configure a separate Ollama server with a secure, reachable HTTPS endpoint first.
+Render hosts the Streamlit web app. It can connect either to [Ollama Cloud](https://ollama.com/settings/keys) or to your own Ollama server at a secure, reachable HTTPS endpoint. Ollama Cloud uses `https://ollama.com` as its API host.
 
 1. Push this project, including `render.yaml`, to a GitHub repository.
 2. In [Render](https://dashboard.render.com/), select **New** → **Blueprint**, connect the repository, and set the Blueprint file path to `yt-098-raspberry-pi-ollama-main-main/yt-098-raspberry-pi-ollama-main/render.yaml`.
-3. When prompted, set `OLLAMA_HOST` to the HTTPS URL of your Ollama endpoint. Set `OLLAMA_API_KEY` only if the endpoint accepts a bearer token.
-4. Open the web service's Render URL after the deploy finishes. Make sure the Ollama server has the model you want to use (the default is `gemma2:2b`).
+3. In the web service's **Environment** settings, add `OLLAMA_API_KEY` with an API key from [Ollama](https://ollama.com/settings/keys). Keep this key private and out of the repository. For Ollama Cloud, `OLLAMA_HOST` is set to `https://ollama.com`; the Render app defaults to `gemma4:31b`.
+4. Save the environment variable and let Render redeploy. Then open the service's Render URL.
 
-The free web service may spin down when idle and take time to start on the next visit. Never expose Ollama's port directly to the public internet without authentication and access controls.
+The free web service may spin down when idle and take time to start on the next visit. If using your own Ollama server instead of Ollama Cloud, set `OLLAMA_HOST` to its HTTPS endpoint and protect it with authentication and access controls.
 
 ## Setup on Raspberry Pi
 

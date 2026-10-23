@@ -15,10 +15,12 @@ def get_setting(name: str, default: str = "") -> str:
 
 
 IS_RENDER = bool(os.getenv("RENDER_EXTERNAL_URL"))
-OLLAMA_HOST = get_setting(
-    "OLLAMA_HOST", "" if IS_RENDER else "http://localhost:11434"
-).strip().rstrip("/")
 OLLAMA_API_KEY = get_setting("OLLAMA_API_KEY")
+DEFAULT_OLLAMA_HOST = "http://localhost:11434"
+if IS_RENDER:
+    DEFAULT_OLLAMA_HOST = "https://ollama.com" if OLLAMA_API_KEY else ""
+
+OLLAMA_HOST = get_setting("OLLAMA_HOST", DEFAULT_OLLAMA_HOST).strip().rstrip("/")
 DEFAULT_MODEL = "gemma4:31b" if IS_RENDER else "gemma2:2b"
 
 
