@@ -8,6 +8,8 @@ services:
     startCommand: streamlit run app.py --server.headless true --server.address 0.0.0.0 --server.port $PORT
     healthCheckPath: /_stcore/health
     envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
       - key: OLLAMA_HOST
         sync: false
       - key: OLLAMA_API_KEY
