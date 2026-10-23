@@ -32,7 +32,7 @@ Use a secure HTTPS endpoint with authentication and suitable access controls. Do
 Render also hosts the Streamlit web app, but it does not run Ollama or download the model. Configure a separate Ollama server with a secure, reachable HTTPS endpoint first.
 
 1. Push this project, including `render.yaml`, to a GitHub repository.
-2. In [Render](https://dashboard.render.com/), select **New** → **Blueprint**, connect the repository, and deploy the Blueprint. If the project is inside a subfolder of the repository, set that folder as the Blueprint's root directory.
+2. In [Render](https://dashboard.render.com/), select **New** → **Blueprint**, connect the repository, and set the Blueprint file path to `yt-098-raspberry-pi-ollama-main-main/yt-098-raspberry-pi-ollama-main/render.yaml`.
 3. When prompted, set `OLLAMA_HOST` to the HTTPS URL of your Ollama endpoint. Set `OLLAMA_API_KEY` only if the endpoint accepts a bearer token.
 4. Open the web service's Render URL after the deploy finishes. Make sure the Ollama server has the model you want to use (the default is `gemma2:2b`).
 

@@ -3,6 +3,7 @@ services:
     name: raspberry-pi-ollama-chatbot
     runtime: python
     plan: free
+    rootDir: yt-098-raspberry-pi-ollama-main-main/yt-098-raspberry-pi-ollama-main
     buildCommand: pip install -r requirements.txt
     startCommand: streamlit run app.py --server.headless true --server.address 0.0.0.0 --server.port $PORT
     healthCheckPath: /_stcore/health
