@@ -1,97 +1,78 @@
 # Raspberry Pi Ollama Chatbot
 
-This project runs a lightweight local chatbot on a Raspberry Pi using Ollama and Streamlit.
+A Streamlit chatbot that can use either a local Ollama server (for Raspberry Pi
+development) or Ollama Cloud (for a Render deployment). The API key stays in the
+server environment; it is never sent to the browser.
 
-## Requirements
+## Run locally on a Raspberry Pi
 
-- Raspberry Pi OS (64-bit recommended)
-- Internet access for the initial package install
-- A Raspberry Pi 4 or newer is recommended for smooth local LLM inference
-
-## Deploy to Streamlit Community Cloud
-
-Streamlit Community Cloud hosts the web app, but it does not run Ollama or download the model for you. You need an Ollama server that the deployed app can reach over the internet. Keep the Ollama server on your Pi or host it elsewhere; do not configure the cloud app to use `localhost`, because that would point to the cloud app's own container.
-
-1. Push this project to a GitHub repository.
-2. In [Streamlit Community Cloud](https://share.streamlit.io/), choose **Create app**, select the repository and branch, and set the app file path to `app.py` (or the relative path to `app.py` if this project is inside a subfolder).
-3. In the app's **Settings** → **Secrets**, add your reachable Ollama endpoint:
-
-   ```toml
-   OLLAMA_HOST = "https://ollama.example.com"
-   OLLAMA_API_KEY = "your-bearer-token"
-   ```
-
-   `OLLAMA_API_KEY` is optional. Set it only if your endpoint or reverse proxy accepts an `Authorization: Bearer` token. Store real values in Streamlit's Secrets settings, not in the repository. For local development, the app also accepts these as environment variables.
-
-4. Deploy the app. Make sure the remote Ollama server has the model you want to use (the default is `gemma2:2b`).
-
-Use a secure HTTPS endpoint with authentication and suitable access controls. Do not expose Ollama's port directly to the public internet without protection. The configured endpoint must be reachable from Streamlit Community Cloud.
-
-## Deploy to Render
-
-Render hosts the Streamlit web app. It can connect either to [Ollama Cloud](https://ollama.com/settings/keys) or to your own Ollama server at a secure, reachable HTTPS endpoint. Ollama Cloud uses `https://ollama.com` as its API host.
-
-1. Push this project, including `render.yaml`, to a GitHub repository.
-2. In [Render](https://dashboard.render.com/), select **New** → **Blueprint**, connect the repository, and set the Blueprint file path to `yt-098-raspberry-pi-ollama-main-main/yt-098-raspberry-pi-ollama-main/render.yaml`.
-3. In the web service's **Environment** settings, add `OLLAMA_API_KEY` with an API key from [Ollama](https://ollama.com/settings/keys). Keep this key private and out of the repository. For Ollama Cloud, `OLLAMA_HOST` is set to `https://ollama.com`; the Render app defaults to `gemma4:31b`.
-4. Save the environment variable and let Render redeploy. Then open the service's Render URL.
-
-The free web service may spin down when idle and take time to start on the next visit. If using your own Ollama server instead of Ollama Cloud, set `OLLAMA_HOST` to its HTTPS endpoint and protect it with authentication and access controls.
-
-## Setup on Raspberry Pi
-
-From the project folder:
+Requirements: Raspberry Pi OS, Python 3, internet access for initial setup, and a
+Raspberry Pi 4 or newer for local inference.
 
 ```bash
 chmod +x setup_pi.sh run_pi.sh
 ./setup_pi.sh
-```
-
-This script will:
-- install Python and pip if needed
-- install Ollama
-- start the Ollama service
-- create a virtual environment
-- install the Python dependencies from requirements.txt
-- pull the default model: gemma2:2b
-
-## Start the app
-
-```bash
 ./run_pi.sh
 ```
 
-Then open the app in a browser at:
+Open `http://<your-raspberry-pi-ip>:8501`. The Pi scripts use
+`http://localhost:11434` and the local `gemma2:2b` model by default. Override the
+model with `OLLAMA_MODEL`; override the server with `OLLAMA_BASE_URL` (the legacy
+`OLLAMA_HOST` variable is still accepted).
 
-```text
-http://<your-raspberry-pi-ip>:8501
-```
+## Deploy to Render with Ollama Cloud
 
-## Environment variables
+Render runs the Streamlit app; Ollama Cloud runs inference. No Ollama installation
+or model download is needed on Render. Ollama's direct cloud API is
+`https://ollama.com/api` and requires an API key sent as a Bearer token. The Python
+client takes the server origin (`https://ollama.com`) as its host, and calls the
+official `/api/chat` endpoint.
 
-You can override the Ollama base URL if needed:
+1. Push this project to GitHub and connect the repository to Render as a Blueprint.
+   The Blueprint file is `yt-098-raspberry-pi-ollama-main-main/yt-098-raspberry-pi-ollama-main/render.yaml`.
+2. Set `OLLAMA_API_KEY` in the Render service's Environment settings to a key from
+   [Ollama API keys](https://ollama.com/settings/keys). Keep it out of source control
+   and browser code.
+3. Keep `OLLAMA_BASE_URL` set to `https://ollama.com` and `OLLAMA_MODEL` set to
+   `gemma4:31b`, or choose another model shown in the
+   [Ollama Cloud model library](https://ollama.com/search?c=cloud) and available to
+   your account. Direct API model names are not the `:cloud` aliases used by a
+   locally installed Ollama CLI.
+4. Confirm the Ollama account has usage credits or an active plan. A valid API key
+   without available usage returns HTTP 402; the app now reports this explicitly.
+5. Save the settings and let Render redeploy. The service uses Render's `$PORT` and
+   the `/_stcore/health` health check. Free Render services may spin down while idle.
+
+The app's default model list is loaded from the configured Ollama endpoint. The
+configured model remains selectable if model listing is temporarily unavailable.
+Requests stream responses and retain conversation history for the current
+Streamlit session. The last 40 messages are sent as context.
+
+## Configuration
+
+| Variable | Purpose | Render value |
+| --- | --- | --- |
+| `OLLAMA_BASE_URL` | Ollama server origin | `https://ollama.com` |
+| `OLLAMA_API_KEY` | Server-side Ollama Cloud key | Set privately in Render |
+| `OLLAMA_MODEL` | Default model name | `gemma4:31b` |
+
+For local development, the app defaults to `http://localhost:11434` and
+`gemma2:2b`. Local Ollama does not require an API key. Remote non-cloud endpoints
+must use HTTPS; configure an API key if that server requires one. The app also
+accepts `OLLAMA_HOST` as a compatibility alias for `OLLAMA_BASE_URL`.
+
+Never commit credentials or include them in logs. Configure the production key in
+Render's Environment settings; local development may use environment variables or
+Streamlit secrets. `.env` files and `.streamlit/secrets.toml` are ignored by Git.
+
+## Test
+
+Run the backend configuration and error handling tests with:
 
 ```bash
-export OLLAMA_HOST=http://localhost:11434
+python -m unittest discover -s tests -v
 ```
 
-For a secured remote Ollama endpoint, you can also set `OLLAMA_API_KEY` to the bearer token accepted by that endpoint.
-
-## Troubleshooting
-
-If the app cannot reach Ollama:
-
-```bash
-ollama list
-ollama run gemma2:2b "Hello"
-```
-
-If the model is missing, run:
-
-```bash
-ollama pull gemma2:2b
-```
-
-## Notes
-
-The app defaults to the model `gemma2:2b` and exposes the Streamlit UI on port `8501`.
+The tests do not call Ollama Cloud or consume account credits. To verify a live
+cloud response, configure the three Render variables above, confirm credits, then
+send a greeting through the deployed chat.

@@ -10,7 +10,9 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.10
-      - key: OLLAMA_HOST
+      - key: OLLAMA_BASE_URL
         value: https://ollama.com
+      - key: OLLAMA_MODEL
+        value: gemma4:31b
       - key: OLLAMA_API_KEY
         sync: false
