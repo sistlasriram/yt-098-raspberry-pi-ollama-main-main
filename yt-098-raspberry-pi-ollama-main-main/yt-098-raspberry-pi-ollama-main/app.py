@@ -13,6 +13,14 @@ from ollama_backend import (
     response_error_message,
     validate_connection,
 )
+from openrouter_backend import (
+    OpenRouterResponseError,
+    OpenRouterStreamError,
+    openrouter_connection_error_message,
+    openrouter_response_error_message,
+    stream_openrouter_chat,
+    validate_openrouter_connection,
+)
 
 st.set_page_config(page_title="Ollama Chatbot", page_icon="🦙")
 
@@ -25,6 +33,10 @@ def get_setting(name: str, default: str = "") -> str:
 
 
 IS_RENDER = bool(os.getenv("RENDER_EXTERNAL_URL"))
+LLM_PROVIDER = get_setting(
+    "LLM_PROVIDER",
+    "openrouter" if IS_RENDER else "ollama",
+).strip().lower()
 DEFAULT_OLLAMA_BASE_URL = (
     "https://ollama.com" if IS_RENDER else "http://localhost:11434"
 )
@@ -35,9 +47,33 @@ OLLAMA_BASE_URL = normalize_base_url(
     )
 )
 OLLAMA_API_KEY = get_setting("OLLAMA_API_KEY").strip()
-DEFAULT_MODEL = "gemma4:31b" if IS_RENDER else "gemma2:2b"
+OPENROUTER_API_KEY = get_setting("OPENROUTER_API_KEY").strip()
+OPENROUTER_BASE_URL = get_setting(
+    "OPENROUTER_BASE_URL",
+    "https://openrouter.ai/api/v1",
+).strip().rstrip("/")
+OPENROUTER_MODEL = get_setting(
+    "OPENROUTER_MODEL",
+    "openrouter/free",
+).strip() or "openrouter/free"
+DEFAULT_MODEL = (
+    OPENROUTER_MODEL
+    if LLM_PROVIDER == "openrouter"
+    else "gemma4:31b" if IS_RENDER else "gemma2:2b"
+)
 OLLAMA_MODEL = get_setting("OLLAMA_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
-CONFIG_ERROR = validate_connection(OLLAMA_BASE_URL, OLLAMA_API_KEY, IS_RENDER)
+CONFIGURED_MODEL = (
+    OPENROUTER_MODEL if LLM_PROVIDER == "openrouter" else OLLAMA_MODEL
+)
+if LLM_PROVIDER == "openrouter":
+    CONFIG_ERROR = validate_openrouter_connection(
+        OPENROUTER_BASE_URL,
+        OPENROUTER_API_KEY,
+    )
+elif LLM_PROVIDER == "ollama":
+    CONFIG_ERROR = validate_connection(OLLAMA_BASE_URL, OLLAMA_API_KEY, IS_RENDER)
+else:
+    CONFIG_ERROR = "LLM_PROVIDER must be set to 'ollama' or 'openrouter'."
 MAX_INPUT_CHARS = 4000
 MAX_CONTEXT_MESSAGES = 40
 MODEL_LIST_TIMEOUT_SECONDS = 10
@@ -45,7 +81,7 @@ MODEL_LIST_TIMEOUT_SECONDS = 10
 if "messages" not in st.session_state:
     st.session_state.messages = []
 if "ollama_model" not in st.session_state:
-    st.session_state.ollama_model = OLLAMA_MODEL
+    st.session_state.ollama_model = CONFIGURED_MODEL
 
 with st.sidebar:
     refresh_models = st.button("Refresh model list")
@@ -55,8 +91,12 @@ with st.sidebar:
 st.title("🦙 Ollama Chatbot")
 if CONFIG_ERROR:
     st.error(CONFIG_ERROR)
-    available_models = [OLLAMA_MODEL]
+    available_models = [CONFIGURED_MODEL]
     model_error = None
+elif LLM_PROVIDER == "openrouter":
+    available_models = [OPENROUTER_MODEL]
+    model_error = None
+    st.caption("Responses use OpenRouter's free-model router.")
 else:
     model_cache_key = sha256(
         f"{OLLAMA_BASE_URL}\0{OLLAMA_API_KEY}".encode("utf-8")
@@ -109,7 +149,7 @@ else:
         )
 
 if st.session_state.ollama_model not in available_models:
-    st.session_state.ollama_model = OLLAMA_MODEL
+    st.session_state.ollama_model = available_models[0]
 
 with st.sidebar:
     st.selectbox("Model", available_models, key="ollama_model")
@@ -119,7 +159,7 @@ for message in st.session_state.messages:
         st.markdown(message["content"])
 
 prompt = st.chat_input(
-    "Ask Ollama...",
+    "Ask...",
     disabled=bool(CONFIG_ERROR),
     max_chars=MAX_INPUT_CHARS,
 )
@@ -135,27 +175,49 @@ if prompt is not None:
         response = None
         with st.chat_message("assistant"):
             try:
-                client = create_ollama_client(OLLAMA_BASE_URL, OLLAMA_API_KEY)
-
                 def generate_response():
-                    stream = client.chat(
-                        model=st.session_state["ollama_model"],
-                        messages=st.session_state.messages[-MAX_CONTEXT_MESSAGES:],
-                        stream=True,
-                    )
-                    for chunk in stream:
-                        content = chunk.message.content or ""
-                        if content:
-                            yield content
+                    messages = st.session_state.messages[-MAX_CONTEXT_MESSAGES:]
+                    if LLM_PROVIDER == "openrouter":
+                        yield from stream_openrouter_chat(
+                            OPENROUTER_BASE_URL,
+                            OPENROUTER_API_KEY,
+                            st.session_state["ollama_model"],
+                            messages,
+                        )
+                    else:
+                        client = create_ollama_client(
+                            OLLAMA_BASE_URL,
+                            OLLAMA_API_KEY,
+                        )
+                        stream = client.chat(
+                            model=st.session_state["ollama_model"],
+                            messages=messages,
+                            stream=True,
+                        )
+                        for chunk in stream:
+                            content = chunk.message.content or ""
+                            if content:
+                                yield content
 
-                with st.spinner("Ollama is thinking..."):
+                with st.spinner(
+                    "OpenRouter is thinking..."
+                    if LLM_PROVIDER == "openrouter"
+                    else "Ollama is thinking..."
+                ):
                     response = st.write_stream(generate_response())
                 if not response:
-                    st.error("Ollama returned an empty response. Please try again.")
+                    st.error("The model returned an empty response. Please try again.")
             except ResponseError as exc:
                 st.error(response_error_message(exc.status_code))
+            except OpenRouterResponseError as exc:
+                st.error(openrouter_response_error_message(exc.status_code))
+            except OpenRouterStreamError as exc:
+                st.error(str(exc))
             except (httpx.TransportError, ConnectionError) as exc:
-                st.error(connection_error_message(exc))
+                if LLM_PROVIDER == "openrouter":
+                    st.error(openrouter_connection_error_message(exc))
+                else:
+                    st.error(connection_error_message(exc))
             except RequestError:
                 st.error(
                     "Ollama could not understand the request. Check the selected "

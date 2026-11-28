@@ -33,6 +33,39 @@ class FakeOllamaClient:
 
 
 class ChatAppTests(unittest.TestCase):
+    def test_openrouter_provider_streams_using_configured_free_model(self):
+        with (
+            patch(
+                "openrouter_backend.stream_openrouter_chat",
+                return_value=iter(["Hello from OpenRouter."]),
+            ) as stream_chat,
+            patch.dict(
+                os.environ,
+                {
+                    "LLM_PROVIDER": "openrouter",
+                    "OPENROUTER_BASE_URL": "https://openrouter.ai/api/v1",
+                    "OPENROUTER_MODEL": "openrouter/free",
+                    "OPENROUTER_API_KEY": "test-key",
+                    "OLLAMA_MODEL": "gemma4:31b",
+                    "RENDER_EXTERNAL_URL": "",
+                },
+            ),
+        ):
+            app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
+            app.chat_input[0].set_value("Hi").run()
+
+        self.assertFalse(app.exception)
+        self.assertEqual(app.session_state["ollama_model"], "openrouter/free")
+        stream_chat.assert_called_once_with(
+            "https://openrouter.ai/api/v1",
+            "test-key",
+            "openrouter/free",
+            [{"role": "user", "content": "Hi"}],
+        )
+        self.assertTrue(
+            any("Hello from OpenRouter." in item.value for item in app.markdown)
+        )
+
     def test_multiple_messages_stream_and_preserve_conversation_history(self):
         client = FakeOllamaClient()
         with (

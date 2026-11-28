@@ -1,8 +1,8 @@
 # Raspberry Pi Ollama Chatbot
 
-A Streamlit chatbot that can use either a local Ollama server (for Raspberry Pi
-development) or Ollama Cloud (for a Render deployment). The API key stays in the
-server environment; it is never sent to the browser.
+A Streamlit chatbot that can use a local Ollama server (for Raspberry Pi
+development) or OpenRouter's free-model router on Render. Provider API keys stay
+in the server environment and are never sent to the browser.
 
 ## Run locally on a Raspberry Pi
 
@@ -20,41 +20,34 @@ Open `http://<your-raspberry-pi-ip>:8501`. The Pi scripts use
 model with `OLLAMA_MODEL`; override the server with `OLLAMA_BASE_URL` (the legacy
 `OLLAMA_HOST` variable is still accepted).
 
-## Deploy to Render with Ollama Cloud
+## Deploy to Render with OpenRouter
 
-Render runs the Streamlit app; Ollama Cloud runs inference. No Ollama installation
-or model download is needed on Render. Ollama's direct cloud API is
-`https://ollama.com/api` and requires an API key sent as a Bearer token. The Python
-client takes the server origin (`https://ollama.com`) as its host, and calls the
-official `/api/chat` endpoint.
+Render runs the Streamlit app; OpenRouter routes inference to an available free
+model. No Ollama installation or model download is needed on Render.
 
 1. Push this project to GitHub and connect the repository to Render as a Blueprint.
    The Blueprint file is `yt-098-raspberry-pi-ollama-main-main/yt-098-raspberry-pi-ollama-main/render.yaml`.
-2. Set `OLLAMA_API_KEY` in the Render service's Environment settings to a key from
-   [Ollama API keys](https://ollama.com/settings/keys). Keep it out of source control
-   and browser code.
-3. Keep `OLLAMA_BASE_URL` set to `https://ollama.com` and `OLLAMA_MODEL` set to
-   `gemma4:31b`, or choose another model shown in the
-   [Ollama Cloud model library](https://ollama.com/search?c=cloud) and available to
-   your account. Direct API model names are not the `:cloud` aliases used by a
-   locally installed Ollama CLI.
-4. Confirm the Ollama account has usage credits or an active plan. A valid API key
-   without available usage returns HTTP 402; the app now reports this explicitly.
-5. Save the settings and let Render redeploy. The service uses Render's `$PORT` and
+2. Set `OPENROUTER_API_KEY` in the Render service's Environment settings using a key
+   from [OpenRouter](https://openrouter.ai/settings/keys). Keep it out of source
+   control and browser code.
+3. Keep `OPENROUTER_MODEL` set to `openrouter/free`, or choose another free model
+   available to your account.
+4. Save the settings and let Render redeploy. The service uses Render's `$PORT` and
    the `/_stcore/health` health check. Free Render services may spin down while idle.
 
-The app's default model list is loaded from the configured Ollama endpoint. The
-configured model remains selectable if model listing is temporarily unavailable.
-Requests stream responses and retain conversation history for the current
-Streamlit session. The last 40 messages are sent as context.
+OpenRouter's free models may be rate-limited or temporarily unavailable. The app
+streams responses and retains conversation history for the current Streamlit
+session. The last 40 messages are sent as context. Prompts are sent to OpenRouter
+and the model provider it selects; avoid sharing sensitive information.
 
 ## Configuration
 
 | Variable | Purpose | Render value |
 | --- | --- | --- |
-| `OLLAMA_BASE_URL` | Ollama server origin | `https://ollama.com` |
-| `OLLAMA_API_KEY` | Server-side Ollama Cloud key | Set privately in Render |
-| `OLLAMA_MODEL` | Default model name | `gemma4:31b` |
+| `LLM_PROVIDER` | Inference provider | `openrouter` |
+| `OPENROUTER_BASE_URL` | OpenRouter API URL | `https://openrouter.ai/api/v1` |
+| `OPENROUTER_API_KEY` | Server-side OpenRouter key | Set privately in Render |
+| `OPENROUTER_MODEL` | Model or router name | `openrouter/free` |
 
 For local development, the app defaults to `http://localhost:11434` and
 `gemma2:2b`. Local Ollama does not require an API key. Remote non-cloud endpoints
@@ -73,6 +66,6 @@ Run the backend configuration and error handling tests with:
 python -m unittest discover -s tests -v
 ```
 
-The tests do not call Ollama Cloud or consume account credits. To verify a live
-cloud response, configure the three Render variables above, confirm credits, then
-send a greeting through the deployed chat.
+The tests do not call OpenRouter or consume provider quota. To verify a live
+response, configure `OPENROUTER_API_KEY` in Render and send a greeting through the
+deployed chat.
